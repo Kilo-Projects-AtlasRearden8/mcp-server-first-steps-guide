@@ -1,24 +1,34 @@
 # MCP First Steps
 
-A beginner's manual for building your first Model Context Protocol (MCP) server — stdio vs HTTP, tools/resources/prompts, local testing, debugging, and publishing. Written by Asdale Dynamics, LLC, in plain English ("like a friend would"), tested offline, local-first, no secrets.
+A beginner's manual for building your first Model Context Protocol (MCP) server — stdio vs HTTP, tools/resources/prompts, local testing, debugging, and publishing.
 
-This repository contains:
+Written by **Asdale Dynamics, LLC** — a small Indiana company founded by Dylan Asdale, a registered nurse turned AI author. Dylan writes about AI "like a friend would": plain English, step by step, never condescending. You can find more of his work in *The Massive AI Manual* and on his hub site, dylanasdale.github.io.
 
-- `mcp_stdio_server.py` — a complete MCP server over stdio, Python standard library only, no `pip install` required.
-- `tests/test_mcp_server.py` — 12 automated tests that run the server as a subprocess and check its JSON-RPC responses.
-- `docs/` — six Markdown docs (4,190 words total) with working relative links between them.
-- `site/` — a static HTML version of the manual (`site/index.html` + `site/style.css`).
-- `LICENSE` — MIT License, Copyright (c) 2026 Asdale Dynamics, LLC.
+This is a learning project, not production infrastructure. Everything here is local-first: no secrets, no API keys, no cloud accounts, and nothing that requires `pip install`. You can finish it on a laptop in airplane mode.
+
+## What you'll build
+
+A tiny MCP server called `book-chapters-mcp` that exposes a miniature book database:
+
+- **Tool:** `get_chapter` — look up a chapter's title and content by id.
+- **Resource:** `book://chapters` — read the list of all chapters.
+- **Prompt:** `summarize_chapter` — a template that asks the assistant to summarize a chapter.
+
+The server speaks JSON-RPC 2.0 over stdio (standard input/output) using only the Python standard library. Alongside it is a test suite that drives the server like a real MCP client would.
 
 ## Usage
 
-Run the server:
+### 1. Run the server
 
 ```
 python3 mcp_stdio_server.py
 ```
 
-Send it an initialize message (exactly one JSON line should come back):
+The server waits for messages on stdin and writes JSON-RPC responses to stdout. Nothing except protocol messages ever goes to stdout; debug logs go to stderr.
+
+### 2. Send it an initialize message
+
+Every MCP conversation starts with `initialize`. Pipe this into the server — you should get exactly one JSON line back:
 
 ```
 echo '{"jsonrpc":"2.0","id":1,"method":"initialize",
@@ -27,7 +37,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"initialize",
   | python3 mcp_stdio_server.py
 ```
 
-Exercise every capability (tools, resources, prompts):
+### 3. Exercise every capability
 
 ```
 # List tools
@@ -49,24 +59,26 @@ echo '{"jsonrpc":"2.0","id":104,"method":"prompts/list","params":{}}' | python3 
 echo '{"jsonrpc":"2.0","id":105,"method":"prompts/get","params":{"name":"summarize_chapter","arguments":{"chapter_id":"ch3"}}}' | python3 mcp_stdio_server.py
 ```
 
-Run the automated test suite (offline, no network):
+Each command returns exactly one line of valid JSON.
+
+### 4. Run the automated tests
 
 ```
 python3 -m pytest
 ```
 
-Read the manual:
+Expected: `12 passed`. All tests run offline with no network and no external packages.
+
+## Read the manual
+
+The step-by-step guide walks you through why we start with stdio, how HTTP differs, what tools/resources/prompts are for, how to test locally, how to debug the common "Failed to connect" error, and how to publish when you're ready.
 
 - Markdown: start with `docs/01-intro.md`, then follow the links through `docs/06-publishing.md`.
 - HTML: open `site/index.html` in any browser.
 
-## What the server does
-
-It exposes a tiny book database with one tool (`get_chapter`), one resource (`book://chapters`), and one prompt (`summarize_chapter`). Every line is written so you can read it and understand it — this is a learning server, not production infrastructure.
-
 ## Who this is for
 
-People who find the official MCP docs too abstract: small-business owners, authors, healthcare workers, hobbyists. Written by Dylan Asdale, a registered nurse turned AI author and founder of Asdale Dynamics, LLC (Indiana, formed October 2026).
+People who find the official MCP docs too abstract — small-business owners, authors, healthcare workers, hobbyists, and anyone who knows a little Python and wants to make their data useful to an AI assistant. You don't need a computer science degree. You need curiosity and about an afternoon.
 
 ## License
 
