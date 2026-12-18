@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP First Steps — A Beginner's Manual for Building Your First MCP Server</title>
+<meta name="description" content="A plain-English, tested beginner manual for building a Model Context Protocol (MCP) server: stdio vs HTTP, tools/resources/prompts, local testing, debugging, and publishing. By Asdale Dynamics, LLC.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <a class="site-title" href="#top">MCP First Steps</a>
+    <div class="site-tagline">A beginner&rsquo;s manual for building your first Model Context Protocol server &mdash; stdio vs HTTP, tools/resources/prompts, local testing, debugging, and publishing.</div>
+    <div style="color:#888;font-size:0.85rem;">Written by Asdale Dynamics, LLC &bull; Plain English, tested code, local-first</div>
+  </div>
+</header>
+
+<nav>
+  <ul class="toc">
+    <li><a href="#intro">1. Welcome: What MCP Is and Who This Manual Is For</a></li>
+    <li><a href="#stdio-vs-http">2. Stdio vs HTTP: How the Client Reaches Your Server</a></li>
+    <li><a href="#capabilities">3. Tools, Resources, and Prompts: What Your Server Can Offer</a></li>
+    <li><a href="#testing">4. Local Testing: Prove Your Server Works Before Anyone Else Uses It</a></li>
+    <li><a href="#debugging">5. Debugging: What to Do When the Client Says &ldquo;Failed to Connect&rdquo;</a></li>
+    <li><a href="#publishing">6. Publishing: Share Your Server When It Is Ready</a></li>
+  </ul>
+</nav>
+
+<main id="top">
+
+<section id="intro">
+<h1>1. Welcome: What MCP Is and Who This Manual Is For</h1>
+<p><strong>MCP First Steps</strong> is a beginner&rsquo;s manual for building your first Model Context Protocol (MCP) server. It is written by Asdale Dynamics, LLC &mdash; a small Indiana company founded by Dylan Asdale, a registered nurse turned AI author, who writes about AI &ldquo;like a friend would&rdquo;: plain English, step by step, never condescending.</p>
+<p>If you have ever copied an MCP example from the official spec, pasted it into a file, run it, and watched an MCP client say &ldquo;Failed to connect&rdquo; with no explanation, this manual is for you. You do not need to be a professional software engineer. You need a little Python, a text editor, and the patience to read one error message at a time.</p>
+
+<h2>What is MCP, really?</h2>
+<p>MCP stands for Model Context Protocol. Think of it as a waiter in a restaurant.</p>
+<p>The customer is an AI assistant &mdash; for example, Claude Desktop, or another MCP host. The kitchen is your data or your code: a spreadsheet, a book database, a local folder of notes, a shopping list. MCP is the protocol the waiter uses to take the customer&rsquo;s order, carry it to the kitchen, bring the food back, and check that everyone is happy with the meal.</p>
+<p>Before MCP, every AI tool needed its own custom adapter for every data source. With MCP, any MCP client can talk to any MCP server, as long as both speak the same protocol. Your server can expose three things:</p>
+<ul>
+<li><strong>Tools</strong> &mdash; actions the assistant can run (look up a chapter, add a row to a spreadsheet).</li>
+<li><strong>Resources</strong> &mdash; read-only data the assistant can read (a file, a chapter, a list of products).</li>
+<li><strong>Prompts</strong> &mdash; ready-made templates the assistant can use to ask you things (&ldquo;summarize this chapter&rdquo;).</li>
+</ul>
+
+<h2>Why this manual exists</h2>
+<p>The official MCP specification is excellent reference material, but it is written for people who already know what a client-server handshake is, what JSON-RPC means, and why stdout must stay clean. It assumes context that beginners do not have yet. The example repositories on GitHub are runnable, but they do not explain which lines are transport boilerplate and which lines are your own business logic.</p>
+<p>So people copy-paste. The example breaks. They search Discord and StackOverflow for fragments. They give up, or they ship servers that crash MCP clients.</p>
+<p>This manual takes a different path:</p>
+<ol>
+<li>You start with the simplest possible transport: <strong>stdio</strong> (standard input and output).</li>
+<li>You build one tiny server that exposes tools, resources, and prompts.</li>
+<li>You test it locally by typing messages into it yourself.</li>
+<li>You debug the most common mistakes.</li>
+<li>Only then do you look at HTTP and publishing.</li>
+</ol>
+<p>Everything here is local-first. No secrets, no API keys, no cloud accounts required. You can finish this manual on a laptop in airplane mode.</p>
+
+<h2>What you will build</h2>
+<p>Alongside this manual you will find <code>mcp_stdio_server.py</code>, a complete MCP server written with only the Python standard library &mdash; no <code>pip install</code> required. It exposes a tiny book database: chapters you can look up with a tool, read as a resource, and summarize with a prompt. It is intentionally small so you can read every line and understand what it does.</p>
+<p>Alongside the server is a test suite (<code>tests/test_mcp_server.py</code>) that talks to the server the way a real MCP client would. You can run it offline:</p>
+<pre><code>python3 -m pytest</code></pre>
+<p>If all tests pass, your server speaks MCP correctly.</p>
+
+<h2>How the manual is organized</h2>
+<ul>
+<li><a href="#stdio-vs-http">2. Stdio vs HTTP</a> &mdash; Why we start with stdio, and how HTTP differs.</li>
+<li><a href="#capabilities">3. Tools, Resources, and Prompts</a> &mdash; The three MCP capability types, with examples from the book server.</li>
+<li><a href="#testing">4. Local Testing</a> &mdash; How to test your server locally, by hand and automatically.</li>
+<li><a href="#debugging">5. Debugging</a> &mdash; The most common errors and how to fix them.</li>
+<li><a href="#publishing">6. Publishing</a> &mdash; How to share your server with others.</li>
+</ul>
+<p>Each page includes copy-paste examples. Try them. Break them. Fix them. That is how you learn.</p>
+
+<h2>Who this is for</h2>
+<p>This manual was written for people like Dylan Asdale himself: a registered nurse who became an AI author and founder of Asdale Dynamics, LLC. You might be a small-business owner, an author, a healthcare worker, a hobbyist, or anyone who knows a little Python and wants to make their data useful to an AI assistant. You do not need a computer science degree. You need curiosity and about an afternoon.</p>
+<p>If you are already comfortable writing production network services, this manual will feel too slow. That is fine &mdash; it was not written for you. It was written for the person who finds the docs too abstract and wants a friend to walk them through it, one step at a time.</p>
+
+<h2>Conventions</h2>
+<ul>
+<li>Code blocks you can copy and paste look like this.</li>
+<li>File names appear in backticks, like <code>mcp_stdio_server.py</code>.</li>
+<li>Links in this HTML version jump to sections on this page. The same manual is also available as Markdown files under <code>docs/</code>.</li>
+</ul>
+<p class="back-to-top"><a href="#top">Back to top &uarr;</a></p>
+</section>
+
+<section id="stdio-vs-http">
+<h1>2. Stdio vs HTTP: How the Client Reaches Your Server</h1>
+<p>An MCP client needs two things to talk to your server: a <strong>transport</strong> (how messages travel) and a <strong>protocol</strong> (what the messages say). MCP&rsquo;s protocol is JSON-RPC 2.0 &mdash; one JSON object per message. The transport is the pipe those JSON objects flow through.</p>
+<p>This manual starts with <strong>stdio</strong> for one reason: it is the easiest transport to test, debug, and understand. You can run your server and type messages into it by hand. HTTP is powerful, but it adds concepts &mdash; ports, servers, CORS, headers &mdash; that obscure what MCP itself is doing. Learn the protocol first, then add the transport.</p>
+
+<h2>Stdio: standard in, standard out</h2>
+<p>With stdio, the MCP client starts your server as a child process. The client writes JSON messages to your server&rsquo;s <strong>stdin</strong> (standard input). Your server writes JSON responses to its <strong>stdout</strong> (standard output). Anything your server writes to <strong>stderr</strong> (standard error) is invisible to the client &mdash; that is where debug logs go.</p>
+<p>This is why so many beginner examples break: they <code>print()</code> debug text to stdout. The client reads stdout expecting JSON, gets <code>Debug: starting up...</code>, and fails to parse it. The error you see? &ldquo;Failed to connect.&rdquo; Not very helpful.</p>
+<blockquote>
+<p>Never write anything to stdout except JSON-RPC protocol messages. Put logs on stderr.</p>
+</blockquote>
+<p>The server in this repository (<code>mcp_stdio_server.py</code>) follows that rule: <code>_write()</code> sends JSON to stdout, <code>_log()</code> sends diagnostics to stderr.</p>
+<p>You can test a stdio server without any MCP client at all. Pipe a message into it:</p>
+<pre><code>echo '{"jsonrpc":"2.0","id":1,"method":"initialize",
+  "params":{"protocolVersion":"2025-06-18","capabilities":{},
+  "clientInfo":{"name":"test","version":"1.0.0"}}}' \
+  | python3 mcp_stdio_server.py</code></pre>
+<p>You should see exactly one line of JSON come back &mdash; the initialize response &mdash; and nothing else.</p>
+
+<h2>HTTP: when you need it</h2>
+<p>HTTP (specifically &ldquo;streamable HTTP&rdquo; in MCP) lets clients connect to your server over a network, like an ordinary web server. Your server listens on a port, accepts POST requests, and returns JSON responses.</p>
+<p>Use HTTP when:</p>
+<ul>
+<li>Your server runs on a different machine than the client.</li>
+<li>You want to expose your MCP server to the internet or a local network.</li>
+<li>The client cannot start a local process (for example, a web-based AI assistant).</li>
+</ul>
+<p>HTTP costs complexity. You need a web framework, a port, error handling for broken connections, and usually some kind of process manager so your server restarts if it crashes. For a first MCP server, stdio is enough. Ship stdio first. Add HTTP later if you need it.</p>
+
+<h2>Side by side</h2>
+<table>
+  <tr><th></th><th>Stdio</th><th>HTTP</th></tr>
+  <tr><td>How the client starts your server</td><td>Launches it as a child process</td><td>Connects to a listening port</td></tr>
+  <tr><td>Where messages go</td><td>stdin &rarr; stdout</td><td>POST requests &rarr; responses</td></tr>
+  <tr><td>Easiest way to test</td><td>Type messages into stdin</td><td>curl or an HTTP client</td></tr>
+  <tr><td>Debug output</td><td>Goes to stderr</td><td>Goes to logs</td></tr>
+  <tr><td>Best for</td><td>Learning, local tools, desktop clients</td><td>Networked services, public servers</td></tr>
+</table>
+<p>Both transports speak the same MCP protocol. The methods (<code>initialize</code>, <code>tools/list</code>, <code>tools/call</code>, and so on) are identical. That is why this manual teaches the protocol through stdio first: once your server works over stdio, moving to HTTP is mostly a packaging change.</p>
+
+<h2>Your first stdio message</h2>
+<p>Copy the server from the repository, then run this in your terminal:</p>
+<pre><code>python3 mcp_stdio_server.py</code></pre>
+<p>In another terminal &mdash; or by piping &mdash; send it an initialize message:</p>
+<pre><code>echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"my-client","version":"1.0.0"}}}' | python3 mcp_stdio_server.py</code></pre>
+<p>Expected output (one line):</p>
+<pre><code>{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{},"resources":{},"prompts":{}},"serverInfo":{"name":"book-chapters-mcp","version":"1.0.0"}}}</code></pre>
+<p>If you see that, your server speaks MCP. If you see nothing, or an error, see <a href="#debugging">section 5, Debugging</a>.</p>
+<p class="back-to-top"><a href="#top">Back to top &uarr;</a></p>
+</section>
+
+<section id="capabilities">
+<h1>3. Tools, Resources, and Prompts: What Your Server Can Offer</h1>
+<p>An MCP server offers capabilities in three flavors: <strong>tools</strong>, <strong>resources</strong>, and <strong>prompts</strong>. Think of them as the kitchen&rsquo;s menu:</p>
+<ul>
+<li>A <strong>tool</strong> is something the assistant <em>does</em> for you: look up a chapter, add an item to a list, send an email.</li>
+<li>A <strong>resource</strong> is something the assistant <em>reads</em>: a file, a chapter, a database row.</li>
+<li>A <strong>prompt</strong> is a template the assistant uses to <em>ask you</em> something: &ldquo;Summarize this chapter,&rdquo; &ldquo;Draft an email to this customer.&rdquo;</li>
+</ul>
+<p>The assistant decides which to use. Your job is to declare what you offer and then implement it when asked.</p>
+
+<h2>Tools: actions the assistant can run</h2>
+<p>Tools are the most common MCP capability. Each tool has a name, a description (so the assistant knows when to use it), and an input schema (a JSON Schema describing what arguments it takes).</p>
+<p>In the example server, there is one tool, <code>get_chapter</code>:</p>
+<pre><code>{
+  "name": "get_chapter",
+  "description": "Return the title and content of a book chapter by id.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "chapter_id": { "type": "string", "description": "Chapter id, e.g. ch1" }
+    },
+    "required": ["chapter_id"],
+    "additionalProperties": false
+  }
+}</code></pre>
+<p>When the client calls it, it sends <code>tools/call</code> with the tool name and arguments:</p>
+<pre><code>{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "method": "tools/call",
+  "params": { "name": "get_chapter", "arguments": { "chapter_id": "ch1" } }
+}</code></pre>
+<p>Your server replies with content:</p>
+<pre><code>{
+  "jsonrpc": "2.0",
+  "id": 3,
+  "result": {
+    "content": [
+      { "type": "text", "text": "Chapter 1 - Getting Started\n\nEvery journey begins with a single line of code." }
+    ]
+  }
+}</code></pre>
+<p>Tools can do anything Python can do: read files, query spreadsheets, call local APIs, calculate totals. Keep your first tool small. One tool that does one thing well is a perfect first server.</p>
+
+<h2>Resources: read-only data the assistant can read</h2>
+<p>Resources are like files the assistant can open. Each resource has a URI (like <code>book://chapters</code>), a name, an optional description, and a MIME type.</p>
+<p>To offer resources, your server handles two methods:</p>
+<ul>
+<li><code>resources/list</code> &mdash; return the list of available resources.</li>
+<li><code>resources/read</code> &mdash; the client gives you a URI; you return its contents.</li>
+</ul>
+<p>Example: <code>resources/read</code> for <code>book://chapters</code> returns a JSON listing of every chapter id and title:</p>
+<pre><code>{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "result": {
+    "contents": [
+      {
+        "uri": "book://chapters",
+        "mimeType": "application/json",
+        "text": "{\"ch1\": \"Chapter 1 - Getting Started\", \"ch2\": \"Chapter 2 - Tools, Resources, Prompts\", \"ch3\": \"Chapter 3 - Shipping Your Server\"}"
+      }
+    ]
+  }
+}</code></pre>
+<p>Resources are read-only. If the assistant needs to <em>change</em> something, use a tool instead. This separation keeps your server&rsquo;s contract clear: tools mutate or compute, resources provide data.</p>
+
+<h2>Prompts: templates the assistant can use</h2>
+<p>Prompts are pre-written message templates. The assistant can offer a prompt to the user (&ldquo;Would you like me to summarize this chapter?&rdquo;) and then fill in the blanks.</p>
+<p>To offer prompts, handle <code>prompts/list</code> (declare your prompts and their arguments) and <code>prompts/get</code> (return the filled-in message).</p>
+<p>Example: <code>prompts/get</code> for <code>summarize_chapter</code> with <code>chapter_id: ch2</code>:</p>
+<pre><code>{
+  "jsonrpc": "2.0",
+  "id": 10,
+  "result": {
+    "description": "Chapter summary prompt",
+    "messages": [
+      {
+        "role": "user",
+        "content": { "type": "text", "text": "Please summarize chapter ch2 in plain English, in no more than three sentences." }
+      }
+    ]
+  }
+}</code></pre>
+<p>Prompts are where your voice as the author shows through. A prompt can say &ldquo;explain this like I&rsquo;m five&rdquo; or &ldquo;write this for a nursing journal.&rdquo; The assistant follows your template.</p>
+
+<h2>How to choose</h2>
+<table>
+  <tr><th>Capability</th><th>Use it when</th><th>Example</th></tr>
+  <tr><td>Tool</td><td>The assistant needs to <em>do</em> something or compute something</td><td>Look up a chapter by id</td></tr>
+  <tr><td>Resource</td><td>The assistant needs to <em>read</em> data</td><td>Show all chapter titles</td></tr>
+  <tr><td>Prompt</td><td>You want a <em>reusable way of asking</em></td><td>Summarize a chapter</td></tr>
+</table>
+<p>Most beginner servers start with one tool, add a resource, then add a prompt. That order matches this manual: tools are the easiest to test by hand, resources come next, prompts last.</p>
+
+<h2>Try it yourself</h2>
+<p>With the server running, send each message and watch the reply:</p>
+<pre><code># List tools
+echo '{"jsonrpc":"2.0","id":100,"method":"tools/list","params":{}}' | python3 mcp_stdio_server.py
+
+# Call a tool
+echo '{"jsonrpc":"2.0","id":101,"method":"tools/call","params":{"name":"get_chapter","arguments":{"chapter_id":"ch2"}}}' | python3 mcp_stdio_server.py
+
+# List resources
+echo '{"jsonrpc":"2.0","id":102,"method":"resources/list","params":{}}' | python3 mcp_stdio_server.py
+
+# Read a resource
+echo '{"jsonrpc":"2.0","id":103,"method":"resources/read","params":{"uri":"book://chapters"}}' | python3 mcp_stdio_server.py
+
+# List prompts
+echo '{"jsonrpc":"2.0","id":104,"method":"prompts/list","params":{}}' | python3 mcp_stdio_server.py
+
+# Get a prompt
+echo '{"jsonrpc":"2.0","id":105,"method":"prompts/get","params":{"name":"summarize_chapter","arguments":{"chapter_id":"ch3"}}}' | python3 mcp_stdio_server.py</code></pre>
+<p>Each should return exactly one line of valid JSON. If one returns an error, see <a href="#debugging">section 5, Debugging</a>.</p>
+<p class="back-to-top"><a href="#top">Back to top &uarr;</a></p>
+</section>
+
+<section id="testing">
+<h1>4. Local Testing: Prove Your Server Works Before Anyone Else Uses It</h1>
+<p>The most common way an MCP server breaks in public is that nobody tested it in private. This section shows how to test your server locally, by hand and automatically, without installing the <code>mcp</code> package or connecting to any cloud service.</p>
+
+<h2>Test 1: The echo test (no code required)</h2>
+<p>You can test a stdio server with nothing but your terminal. Pipe an initialize message into it:</p>
+<pre><code>echo '{"jsonrpc":"2.0","id":1,"method":"initialize",
+  "params":{"protocolVersion":"2025-06-18","capabilities":{},
+  "clientInfo":{"name":"test","version":"1.0.0"}}}' \
+  | python3 mcp_stdio_server.py</code></pre>
+<p>What to look for:</p>
+<ul>
+<li>Exactly one line comes back on stdout.</li>
+<li>It parses as JSON.</li>
+<li>The <code>result.serverInfo.name</code> matches your server&rsquo;s name.</li>
+<li>Nothing else appears on stdout. If you see debug printouts, that is a bug &mdash; move them to stderr (see <a href="#debugging">section 5</a>).</li>
+</ul>
+
+<h2>Test 2: Exercise every capability</h2>
+<p>Send each method and check the reply:</p>
+<table>
+  <tr><th>Method</th><th>What it proves</th></tr>
+  <tr><td><code>initialize</code></td><td>The handshake works</td></tr>
+  <tr><td><code>tools/list</code></td><td>The server declares its tools</td></tr>
+  <tr><td><code>tools/call</code></td><td>The server runs a tool and returns content</td></tr>
+  <tr><td><code>resources/list</code></td><td>The server declares its resources</td></tr>
+  <tr><td><code>resources/read</code></td><td>The server returns resource data</td></tr>
+  <tr><td><code>prompts/list</code></td><td>The server declares its prompts</td></tr>
+  <tr><td><code>prompts/get</code></td><td>The server returns a filled-in prompt</td></tr>
+</table>
+<p>Copy the examples from <a href="#capabilities">section 3</a> and run them one by one. Every reply should be one line of valid JSON with <code>"id"</code> matching the request you sent.</p>
+
+<h2>Test 3: Automated tests you can run anytime</h2>
+<p>Manual testing is fine while you develop, but you will change code and forget to re-check everything. That is why this repository includes <code>tests/test_mcp_server.py</code>. It starts your server as a subprocess, sends JSON-RPC messages, and checks the responses &mdash; the same conversation a real MCP client would have.</p>
+<p>Run it:</p>
+<pre><code>python3 -m pytest</code></pre>
+<p>Expected result:</p>
+<pre><code>12 passed in 0.09s</code></pre>
+<p>All tests run offline. No network, no API keys, no <code>pip install</code>. If a test fails, pytest tells you exactly which message and which assertion failed.</p>
+<p>The test suite covers:</p>
+<ul>
+<li>initialize returns protocol version, capabilities, and server info</li>
+<li>tools/list returns <code>get_chapter</code></li>
+<li>tools/call returns chapter content</li>
+<li>unknown tool and unknown chapter return errors</li>
+<li>resources/list and resources/read work</li>
+<li>unknown resource URI returns an error</li>
+<li>prompts/list and prompts/get work</li>
+<li>unknown methods return -32601</li>
+<li>notifications (<code>initialized</code>) get no response</li>
+<li>A full stdio round trip produces exactly one stdout line</li>
+</ul>
+
+<h2>Test 4: Bad input, good errors</h2>
+<p>A good MCP server fails nicely. Try these and confirm you get JSON-RPC errors, not crashes:</p>
+<ul>
+<li>Garbage text instead of JSON &rarr; parse error (-32700)</li>
+<li>A method that does not exist &rarr; method not found (-32601)</li>
+<li>A tool call with missing arguments &rarr; invalid params (-32602)</li>
+</ul>
+<p>Your server should answer each with a single JSON line containing <code>"error"</code>, then keep running for the next message.</p>
+
+<h2>When you are ready for a real client</h2>
+<p>If you have Claude Desktop or another MCP host, you can point it at your stdio server through its MCP configuration. The configuration tells the client to run <code>python3 /path/to/mcp_stdio_server.py</code> as a command. Until then, the echo tests and pytest suite are enough to prove your server works.</p>
+<p class="back-to-top"><a href="#top">Back to top &uarr;</a></p>
+</section>
+
+<section id="debugging">
+<h1>5. Debugging: What to Do When the Client Says &ldquo;Failed to Connect&rdquo;</h1>
+<p>&ldquo;Failed to connect&rdquo; is the least helpful error message in MCP. It tells you something is wrong, but not what. This section lists the most common beginner mistakes, in order from most to least likely, and how to fix each one.</p>
+
+<h2>Mistake 1: Debug output on stdout (most common)</h2>
+<p>Your server writes <code>print("Starting up...")</code> or logging to stdout. The MCP client reads stdout expecting JSON, finds plain text, and fails to parse it.</p>
+<p><strong>Fix:</strong> Only JSON-RPC messages go on stdout. Send all diagnostics to stderr:</p>
+<pre><code>import sys
+
+sys.stderr.write("debug: got a message\n")
+sys.stdout.write(json.dumps(response) + "\n")
+sys.stdout.flush()</code></pre>
+<p>The server in this repository already separates them: <code>_write()</code> for stdout, <code>_log()</code> for stderr.</p>
+<p><strong>Quick check:</strong> Run your server with an initialize message piped in. If you see more than one line of stdout, or any line that is not JSON, you found the bug.</p>
+
+<h2>Mistake 2: Forgetting the initialize handshake</h2>
+<p>An MCP conversation must begin with <code>initialize</code>. The client sends it, your server replies with protocol version, capabilities, and server info, and then the client sends an <code>initialized</code> notification. If your server answers <code>tools/list</code> before <code>initialize</code>, some clients will refuse to talk to it.</p>
+<p><strong>Fix:</strong> Implement <code>initialize</code> first, exactly as shown in <code>mcp_stdio_server.py</code>. Accept <code>initialized</code> as a notification and return no response for it.</p>
+
+<h2>Mistake 3: Answering a notification</h2>
+<p>JSON-RPC notifications have no <code>id</code>. Your server must never reply to them &mdash; not even with an error. If you do, strict clients may drop the connection.</p>
+<p><strong>Fix:</strong> In <code>handle_message</code>, return <code>None</code> for notifications and skip the <code>_write()</code> call when the result is <code>None</code>. The example server does this for <code>initialized</code>.</p>
+
+<h2>Mistake 4: stdout and stderr swapped</h2>
+<p>Some frameworks or <code>print()</code> configurations write to the wrong stream. If the client sees your logs as protocol messages, it breaks.</p>
+<p><strong>Fix:</strong> Be explicit. <code>sys.stdout.write()</code> for protocol, <code>sys.stderr.write()</code> for logs. Test by running the server and confirming stderr carries the logs while stdout carries only JSON.</p>
+
+<h2>Mistake 5: Malformed JSON-RPC</h2>
+<p>Missing <code>jsonrpc: "2.0"</code>, missing <code>id</code> on a request, or a response whose <code>id</code> does not match the request will confuse clients.</p>
+<p><strong>Fix:</strong> Always echo the request&rsquo;s <code>id</code> in the response. Always include <code>jsonrpc: "2.0"</code>. The example server builds responses with <code>_response()</code> and <code>_error()</code>, which handle both fields for you.</p>
+
+<h2>Mistake 6: Crashing on bad input</h2>
+<p>A client might send garbage. If your server throws an unhandled exception and exits, the client sees a connection drop.</p>
+<p><strong>Fix:</strong> Wrap message handling so exceptions become JSON-RPC internal errors (-32603), and the server keeps reading the next line:</p>
+<pre><code>try:
+    response = handle_message(message)
+except Exception as exc:
+    response = _error(request_id, -32603, f"Internal error: {exc}")</code></pre>
+<p>The example server already wraps <code>handle_message</code> this way.</p>
+
+<h2>Mistake 7: The client cannot find your server</h2>
+<p>When you configure a real MCP client, you give it a command to start your server, like <code>python3 /home/dylan/mcp-server-first-steps-guide/mcp_stdio_server.py</code>. If the path is wrong, or Python is not on the client&rsquo;s PATH, the client cannot launch the server.</p>
+<p><strong>Fix:</strong> Test the exact command the client will run, from the directory the client will run it in:</p>
+<pre><code>python3 /absolute/path/to/mcp_stdio_server.py</code></pre>
+<p>Then pipe a message into it.</p>
+
+<h2>A debugging workflow</h2>
+<ol>
+<li>Run the server manually and pipe in <code>initialize</code>. One JSON line back? Good.</li>
+<li>Run <code>python3 -m pytest</code>. All green? Good.</li>
+<li>Check stderr for your logs while the tests run.</li>
+<li>Configure the real client with the exact command and path.</li>
+<li>Reproduce the failure with one message at a time. Do not guess &mdash; send the message and read the reply.</li>
+</ol>
+
+<h2>When nothing works</h2>
+<p>If you have checked all of the above and the client still will not connect, look at the client&rsquo;s own logs (often under Help &rarr; Developer Tools or in a <code>logs</code> folder). MCP clients usually write a more specific reason there: &ldquo;invalid JSON,&rdquo; &ldquo;unknown method,&rdquo; or &ldquo;process exited with code 1.&rdquo;</p>
+<p>Still stuck? Re-read <a href="#stdio-vs-http">section 2</a> to confirm you are using the right transport, then walk through <a href="#capabilities">section 3</a> to confirm your capabilities are declared correctly.</p>
+<p>You will get there. Every MCP author has stared at &ldquo;Failed to connect&rdquo; at least once.</p>
+<p class="back-to-top"><a href="#top">Back to top &uarr;</a></p>
+</section>
+
+<section id="publishing">
+<h1>6. Publishing: Share Your Server When It Is Ready</h1>
+<p>Your server works locally. Your tests pass. Now you want other people to use it. Publishing an MCP server means making it installable and discoverable, without shipping secrets or complexity.</p>
+
+<h2>Step 1: Decide how people will run it</h2>
+<p>The simplest publication is a single file with instructions. For the example server, anyone with Python can run:</p>
+<pre><code>python3 mcp_stdio_server.py</code></pre>
+<p>That is a perfectly valid first release. Asdale Dynamics, LLC publishes beginner tools this way: copy the file, read the README, run the command.</p>
+<p>If you want to go further, you can package it:</p>
+<ul>
+<li><strong>Python:</strong> a <code>pyproject.toml</code> with a console script entry point, uploaded to PyPI.</li>
+<li><strong>Node:</strong> an <code>npm</code> package with a <code>bin</code> entry point.</li>
+<li><strong>Any language:</strong> a compiled binary plus a README.</li>
+</ul>
+<p>Start small. A working single file beats a broken package.</p>
+
+<h2>Step 2: Write a README with a Usage section</h2>
+<p>Every published server needs a README, and it needs a <strong>Usage</strong> section with copy-paste commands. Here is a template:</p>
+<pre><code># My MCP Server
+
+One sentence about what your server does.
+
+## Usage
+
+Run the server:
+
+    python3 mcp_stdio_server.py
+
+Send an initialize message:
+
+    echo '{"jsonrpc":"2.0","id":1,"method":"initialize",
+      "params":{"protocolVersion":"2025-06-18","capabilities":{},
+      "clientInfo":{"name":"my-client","version":"1.0.0"}}}' \
+      | python3 mcp_stdio_server.py
+
+Run the tests:
+
+    python3 -m pytest</code></pre>
+<p>Copy-paste commands mean someone can try your server in thirty seconds. That is the whole point.</p>
+
+<h2>Step 3: Remove secrets and personal data</h2>
+<p>Before you publish, grep your project for:</p>
+<ul>
+<li>API keys and access tokens</li>
+<li>Passwords</li>
+<li>Real names, addresses, or phone numbers</li>
+<li>Internal URLs you do not want public</li>
+</ul>
+<p>This repository contains none of those things by design. The example server uses a fake book database, not real customer data. Keep it that way.</p>
+
+<h2>Step 4: Add a license</h2>
+<p>Choose a license and add a <code>LICENSE</code> file. This repository uses the MIT License:</p>
+<pre><code>Copyright (c) 2026 Asdale Dynamics, LLC</code></pre>
+<p>MIT is friendly: people can use, modify, and sell your code, as long as they keep the copyright notice. If you prefer something else, that is fine &mdash; just include a license so people know they are allowed to use your work.</p>
+
+<h2>Step 5: Publish it</h2>
+<ul>
+<li><strong>GitHub:</strong> Create a repository, push your code, add a README and LICENSE. Done &mdash; anyone can clone it.</li>
+<li><strong>PyPI / npm:</strong> Build and upload your package so people can <code>pip install</code> or <code>npm install</code> it.</li>
+<li><strong>The MCP ecosystem:</strong> Some MCP clients let users add servers by URL or by command. Share your README and the run command with your users.</li>
+</ul>
+<p>This manual does not cover every registry. It covers the part most guides skip: making sure the server actually works before you ask anyone to use it.</p>
+
+<h2>After publishing</h2>
+<p>Keep the tests. Add one test whenever you add a tool, resource, or prompt. When someone reports &ldquo;Failed to connect,&rdquo; you will have a reproducible way to check.</p>
+<p>And that is the manual. You started with a question &mdash; how do I build an MCP server? &mdash; and you now have a stdio server, tests, and a publishing checklist. Ship it. Then build the next one.</p>
+<p class="back-to-top"><a href="#top">Back to top &uarr;</a></p>
+</section>
+
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <strong>MCP First Steps</strong> &mdash; A beginner&rsquo;s manual for building your first MCP server.<br>
+    Written by Asdale Dynamics, LLC (Indiana, formed October 2026). Founder Dylan Asdale is a registered nurse turned AI author.<br>
+    Plain English, tested code, local-first. No secrets, no API keys.<br>
+    Copyright (c) 2026 Asdale Dynamics, LLC. Licensed under the MIT License.
+  </div>
+</footer>
+
+</body>
+</html>
